@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    init: true
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_PATH: data/review-load.db
+    # This machine only. The API has no sign-in of its own.
+    ports: ['127.0.0.1:3000:3000']
+    volumes: ['data:/app/data']
+volumes:
+  data:
