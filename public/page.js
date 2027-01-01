@@ -144,15 +144,16 @@ function showExplanation({ headline, summary, hypothesis, confidence, evidence }
     el('p', {}, summary),
     part('Likely cause', hypothesis ?? "The numbers don't point to one."),
     part(`${asPercent(confidence.score)} confident`, confidence.reason + capped),
-    el('div', {}, el('h3', {}, 'Evidence'), el('ol', { className: 'steps' }, ...evidence.map(evidenceStep))),
+    el('div', { className: 'receipt' }, el('h3', {}, 'Evidence'), el('ol', { className: 'steps' }, ...evidence.map(evidenceStep))),
   )
 }
 
 /** Waits stay in hours here, to match the sentence beside them. */
 function evidenceStep({ label, unit, current, previous, reading }) {
   const format = { hours: (value) => (value === null ? 'n/a' : `${number(value)} hours`), percent, count: number, lines: (value) => (value === null ? 'n/a' : `${number(value)} lines`) }[unit]
-  return el('li', {}, el('div', {}, el('p', { className: 'fact' }, label), el('p', {}, reading)),
-    el('p', { className: 'figure' }, el('strong', {}, format(current)), previous === null ? '' : el('span', { className: 'was' }, `was ${format(previous)}`)))
+  return el('li', {}, el('p', { className: 'fact' }, label),
+    el('p', { className: 'figure' }, el('strong', {}, format(current)), previous === null ? '' : el('span', {}, `was ${format(previous)}`)),
+    el('p', { className: 'reading' }, reading))
 }
 
 let request
