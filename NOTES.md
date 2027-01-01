@@ -8,6 +8,8 @@ A request goes through `sync`, `metrics` and, for the explanation, `narrative`. 
 
 The model gets a short list of facts, each with an id, and never sees raw GitHub data. All the arithmetic is done before that, including the changes between periods. It returns structured output that cites facts by id, and the service fills in the numbers and a JSON Pointer to where each one sits in the `review-load` response. Every number in the model's text also has to match a fact. If one doesn't, the model gets one chance to correct it, and after that the request fails. The model gives its own confidence, but the sample size sets a ceiling on it. Explanations are stored by their facts, prompt and model, so asking again is free.
 
+The numbers for vitejs/vite were checked against a separate count from GitHub's REST API.
+
 ## Trade-offs
 
 - **The first request is slow.** It waits for GitHub, because a job queue felt like too much for this. With more repos I'd sync in the background and return 202.
@@ -25,9 +27,3 @@ The model gets a short list of facts, each with an id, and never sees raw GitHub
 2. Break the period into weeks, so the model can see when something changed.
 3. Save the explanations people mark right or wrong, and use them to calibrate confidence and grow the eval.
 4. Run the model through Bedrock. Only `src/narrative/claude.ts` would change.
-
-## How I used AI
-
-I used Claude Code for nearly all of this: picking between ideas, the design, the code, the tests and these docs. I chose the idea from a short list. The numbers for vitejs/vite were checked against a separate count from GitHub's REST API.
-
-The app itself uses Claude Opus 5.6 for the explanation.
