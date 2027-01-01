@@ -114,6 +114,18 @@ I picked review load because it's a bottleneck teams often miss. One person beco
 
 Everything is about merged pull requests written by people. Bots are left out as authors and as reviewers.
 
+## Approach
+
+The service reads merged pull requests and their reviews from GitHub, stores them by day in SQLite, and works out every number in code. Claude only gets those finished numbers, each with an id. It writes the explanation and cites the ids, and the service refuses any text with a number that isn't in the data. [NOTES.md](NOTES.md) has the architecture and the trade-offs.
+
+## Assumptions
+
+- A review is any submitted review by someone other than the author: an approval, a change request or a comment. All of them count the same.
+- Reviews after the merge don't count.
+- A pull request belongs to the day it was merged, even if most of its review happened earlier.
+- The period before is the fair comparison. Holidays and seasons aren't adjusted for.
+- It runs on one machine for one team, so it has no sign-in.
+
 ## Where things are
 
 | Path | What it does |
@@ -131,4 +143,4 @@ Everything is about merged pull requests written by people. Bots are left out as
 - `npm run check` runs the types and tests, with no network calls.
 - `npm run eval` runs the real model on the cases in `evals/`, so it needs the Anthropic key.
 
-The architecture, the trade-offs and what I'd do next are in [NOTES.md](NOTES.md).
+What I'd do with another day is in [NOTES.md](NOTES.md#with-another-day).
