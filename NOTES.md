@@ -1,6 +1,15 @@
 # Notes
 
-Setup is in the [README](README.md#quickstart).
+## Running it
+
+You need Node 22.13 or later, a GitHub token and, for the explanation, an Anthropic API key. The [README](README.md#quickstart) has links for both and the Docker version.
+
+```sh
+cp .env.example .env
+npm install
+```
+
+Fill in `GITHUB_TOKEN` and `ANTHROPIC_API_KEY` in `.env`, run `npm start` and open <http://localhost:3000/?repo=vitejs/vite>.
 
 ## How it fits together
 

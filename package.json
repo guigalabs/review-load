@@ -2,7 +2,7 @@
   "name": "review-load",
   "version": "1.0.0",
   "private": true,
-  "description": "Shows who carries code review in a GitHub repo, and what that does to wait times",
+  "description": "Who does the code review in a GitHub repo, how long people wait for it, and why",
   "type": "module",
   "engines": {
     "node": ">=22.13"
