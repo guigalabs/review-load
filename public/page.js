@@ -1,4 +1,6 @@
-const BARS_SHOWN = 8
+/** Smaller shares are joined into one piece of the bar. */
+const NAMED_FROM_PERCENT = 5
+const PEOPLE_SHOWN = 8
 const DAY_MS = 86_400_000
 const $ = (id) => document.getElementById(id)
 const form = $('search')
@@ -28,51 +30,58 @@ async function getJson(url, signal) {
   return body
 }
 
-function showTiles({ current, previous }) {
-  const tile = (label, read, format) =>
-    el('div', { className: 'tile' }, el('span', {}, label), el('strong', {}, format(read(current))), el('span', {}, `was ${format(read(previous))}`))
-  $('tiles').replaceChildren(
-    tile('Typical wait for a first review', (m) => m.firstReviewWait.medianHours, duration),
-    tile("Busiest reviewer's share", (m) => m.reviewLoad.topReviewerPercent, percent),
-    tile('Merged with no review', (m) => m.pullRequests.withoutReviewPercent, percent),
-    tile('Pull requests merged', (m) => m.pullRequests.merged, number),
-  )
-}
-
 /** Everyone from either period, so a person who stopped reviewing still shows up. */
 function everyone({ current, previous }) {
   const before = new Map(previous.reviewers.map((r) => [r.login, r]))
   const now = new Set(current.reviewers.map((r) => r.login))
-  const gone = previous.reviewers
-    .filter((r) => !now.has(r.login))
-    .map((r) => ({ login: r.login, reviewed: 0, percent: 0, medianWaitHours: null, previous: r.reviewed }))
-  return [...current.reviewers.map((r) => ({ ...r, previous: before.get(r.login)?.reviewed ?? 0 })), ...gone]
+  const gone = previous.reviewers.filter((r) => !now.has(r.login))
+  const person = (login, is, was) => ({
+    login,
+    now: { reviewed: is?.reviewed ?? 0, percent: is?.percent ?? 0 },
+    before: { reviewed: was?.reviewed ?? 0, percent: was?.percent ?? 0 },
+    medianWaitHours: is?.medianWaitHours ?? null,
+  })
+  return [...current.reviewers.map((r) => person(r.login, r, before.get(r.login))), ...gone.map((r) => person(r.login, undefined, r))]
 }
 
-function showReviewers(people) {
-  const shown = people.toSorted((a, b) => Math.max(b.reviewed, b.previous) - Math.max(a.reviewed, a.previous)).slice(0, BARS_SHOWN)
-  const max = Math.max(1, ...shown.flatMap((p) => [p.reviewed, p.previous]))
-  const bar = (kind, value) => {
-    const node = el('div', { className: `bar ${kind}` })
-    node.style.width = `${(100 * value) / max}%`
-    node.dataset.value = number(value)
-    return node
+function showFinding({ repo, current }) {
+  const { topReviewer, topReviewerPercent } = current.reviewLoad
+  const nobody = current.pullRequests.merged === 0
+    ? `No pull requests were merged in ${repo}`
+    : `Nobody reviewed anyone else’s pull requests in ${repo}`
+  $('finding').textContent = topReviewer ? `${topReviewer} did ${Math.round(topReviewerPercent)}% of the reviewing in ${repo}` : nobody
+}
+
+/** Two bars in the same order and colors, so a change in who does the work stands out. */
+function showLoad({ period, previousPeriod, current }, people) {
+  const { topReviewer } = current.reviewLoad
+  const named = people.filter((p) => p.login === topReviewer || Math.max(p.now.percent, p.before.percent) >= NAMED_FROM_PERCENT)
+  const others = people.filter((p) => !named.includes(p))
+
+  const bar = (when, days) => {
+    const person = (p, kind) => piece(kind, `${p.login} ${number(p[when].reviewed)}`, p[when].percent, [p.login, `${number(p[when].reviewed)} pull request${p[when].reviewed === 1 ? '' : 's'} reviewed`])
+    const pieces = named.filter((p) => p[when].reviewed > 0).map((p) => person(p, p.login === topReviewer ? 'busiest' : ''))
+    const active = others.filter((p) => p[when].reviewed > 0)
+    if (active.length === 1) pieces.push(person(active[0], 'others'))
+    // No count for a group: two of them may have reviewed the same pull request.
+    if (active.length > 1) pieces.push(piece('others', `${active.length} others`, active.reduce((sum, p) => sum + p[when].percent, 0), [`${active.length} others`]))
+    const row = pieces.length > 0 ? el('div', { className: `bar ${when}` }, ...pieces) : el('p', {}, 'No reviews')
+    return [el('span', { className: 'period' }, dates(days)), row]
   }
-  const rows = shown.map((p) => {
-    const row = el('div', { className: 'row', tabIndex: 0 }, el('span', {}, p.login), el('div', { className: 'bars' }, bar('current', p.reviewed), bar('previous', p.previous)))
-    const lines = [`${number(p.reviewed)} reviewed, was ${number(p.previous)}`, `${percent(p.percent)} of all reviewing`, `Typical wait when first to answer: ${duration(p.medianWaitHours)}`]
-    row.ariaLabel = `${p.login}: ${lines.join('. ')}`
-    row.onpointermove = (event) => showTooltip(lines, event.clientX, event.clientY)
-    row.onfocus = () => {
-      const box = row.getBoundingClientRect()
-      showTooltip(lines, box.left + 120, box.bottom)
-    }
-    row.onpointerleave = row.onblur = () => (tooltip.hidden = true)
-    return row
-  })
-  $('chart').replaceChildren(...(rows.length > 0 ? rows : [el('p', { className: 'muted' }, 'Nobody reviewed a pull request in either period.')]))
-  fillTable('reviewers', ['Person', 'Reviewed', 'Before', 'Share', 'Typical wait when first to answer'],
-    people.map((p) => [p.login, number(p.reviewed), number(p.previous), percent(p.percent), duration(p.medianWaitHours)]))
+  $('load').replaceChildren(...bar('now', period), ...bar('before', previousPeriod))
+}
+
+function piece(kind, label, share, details) {
+  const lines = [...details, `${Math.round(share)}% of all reviewing`]
+  const node = el('div', { className: `piece ${kind}`, tabIndex: 0, role: 'img', ariaLabel: lines.join(', ') }, el('span', {}, label))
+  node.style.flex = `${share} 0 0`
+  node.onpointermove = (event) => showTooltip(lines, event.clientX, event.clientY)
+  node.onfocus = () => {
+    const box = node.getBoundingClientRect()
+    showTooltip(lines, box.left, box.bottom)
+  }
+  node.onpointerleave = node.onblur = () => (tooltip.hidden = true)
+  return node
 }
 
 function showTooltip([first, ...rest], x, y) {
@@ -89,37 +98,61 @@ function fillTable(id, headings, rows) {
   )
 }
 
+function showTotals({ current, previous }) {
+  const row = (label, read, format) => [label, format(read(current)), format(read(previous))]
+  fillTable('totals', ['All pull requests', 'This period', 'Before'], [
+    row('Typical wait for a first review', (m) => m.firstReviewWait.medianHours, duration),
+    row('Merged with no review', (m) => m.pullRequests.withoutReviewPercent, percent),
+    row('Pull requests merged', (m) => m.pullRequests.merged, number),
+  ])
+}
+
+function showPeople(people) {
+  $('people-section').hidden = people.length === 0
+  const show = (shown) => fillTable('people', ['Pull requests reviewed', 'This period', 'Before', 'Typical wait when first'],
+    shown.map((p) => [p.login, number(p.now.reviewed), number(p.before.reviewed), duration(p.medianWaitHours)]))
+  const button = $('show-all')
+  const most = (p) => Math.max(p.now.reviewed, p.before.reviewed)
+  const busiest = new Set(people.toSorted((a, b) => most(b) - most(a)).slice(0, PEOPLE_SHOWN))
+  show(people.filter((p) => busiest.has(p)))
+  button.hidden = people.length <= PEOPLE_SHOWN
+  button.textContent = `Show all ${people.length} people`
+  button.onclick = () => {
+    show(people)
+    button.hidden = true
+  }
+}
+
 function showSlowest({ repo, current }) {
-  fillTable('slowest', ['Pull request', 'Written by', 'First reviewed by', 'Waited'],
+  $('slowest-section').hidden = current.slowestFirstReviews.length === 0
+  fillTable('slowest', ['Pull request', 'Reviewed by', 'Waited'],
     current.slowestFirstReviews.map((p) => [
       el('a', { href: `https://github.com/${repo}/pull/${p.number}`, target: '_blank', rel: 'noopener' }, `#${p.number}`),
-      p.author,
       p.firstReviewer,
       duration(p.waitHours),
     ]))
 }
 
-function showExplanation(narrative) {
-  const { confidence } = narrative
+function showExplanation({ headline, summary, hypothesis, confidence, evidence }) {
+  const asPercent = (score) => `${Math.round(100 * score)}%`
   const capped = confidence.score < confidence.modelScore
-    ? ` The model said ${Math.round(100 * confidence.modelScore)}%, but this many pull requests can't support more than ${Math.round(100 * confidence.limit)}%.`
+    ? ` The model said ${asPercent(confidence.modelScore)}, but this many pull requests can't support more than ${asPercent(confidence.limit)}.`
     : ''
+  const part = (title, text) => el('div', {}, el('h3', {}, title), el('p', {}, text))
   $('explanation').replaceChildren(
-    el('h2', {}, narrative.headline),
-    el('p', {}, narrative.summary),
-    el('h3', {}, 'Likely cause'),
-    el('p', {}, narrative.hypothesis ?? 'The numbers don\'t point to one.'),
-    el('h3', {}, `Confidence: ${Math.round(100 * confidence.score)}%`),
-    el('p', {}, confidence.reason + capped),
-    el('h3', {}, 'Based on'),
-    el('ol', {}, ...narrative.evidence.map((step) => el('li', {}, step.reading, el('div', { className: 'muted' }, describe(step))))),
+    el('h2', {}, headline),
+    el('p', {}, summary),
+    part('Likely cause', hypothesis ?? "The numbers don't point to one."),
+    part(`${asPercent(confidence.score)} confident`, confidence.reason + capped),
+    el('div', {}, el('h3', {}, 'Evidence'), el('ol', { className: 'steps' }, ...evidence.map(evidenceStep))),
   )
 }
 
-/** Waits stay in hours here, to match the sentence above them. */
-function describe({ label, unit, current, previous }) {
-  const format = { hours: (value) => (value === null ? 'n/a' : `${number(value)} hours`), percent, count: number, lines: number }[unit]
-  return `${label[0].toUpperCase()}${label.slice(1)}: ${format(current)}, was ${format(previous)}`
+/** Waits stay in hours here, to match the sentence beside them. */
+function evidenceStep({ label, unit, current, previous, reading }) {
+  const format = { hours: (value) => (value === null ? 'n/a' : `${number(value)} hours`), percent, count: number, lines: (value) => (value === null ? 'n/a' : `${number(value)} lines`) }[unit]
+  return el('li', {}, el('div', {}, el('p', { className: 'fact' }, label), el('p', {}, reading)),
+    el('p', { className: 'figure' }, el('strong', {}, format(current)), previous === null ? '' : el('span', { className: 'was' }, `was ${format(previous)}`)))
 }
 
 let request
@@ -138,10 +171,11 @@ async function load() {
   $('status').textContent = 'Reading pull requests from GitHub. A busy repo can take half a minute the first time.'
   try {
     const report = await getJson(`${url}?${query}`, signal)
-    $('current-dates').textContent = dates(report.period)
-    $('previous-dates').textContent = dates(report.previousPeriod)
-    showTiles(report)
-    showReviewers(everyone(report))
+    const people = everyone(report)
+    showFinding(report)
+    showLoad(report, people)
+    showTotals(report)
+    showPeople(people)
     showSlowest(report)
     $('results').hidden = false
     $('results').classList.remove('loading')
@@ -153,11 +187,11 @@ async function load() {
     return
   }
 
-  $('explanation').replaceChildren(el('p', { className: 'muted' }, 'Writing the explanation…'))
+  $('explanation').replaceChildren(el('p', { className: 'waiting' }, 'Writing the explanation…'))
   try {
     showExplanation(await getJson(`${url}/narrative?${query}`, signal))
   } catch (error) {
-    if (!signal.aborted) $('explanation').replaceChildren(el('p', { className: 'muted' }, `No explanation: ${error.message}`))
+    if (!signal.aborted) $('explanation').replaceChildren(el('p', { className: 'waiting' }, `No explanation: ${error.message}`))
   }
 }
 

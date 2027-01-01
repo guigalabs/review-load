@@ -27,3 +27,7 @@ The numbers for vitejs/vite were checked against a separate count from GitHub's 
 2. Break the period into weeks, so the model can see when something changed.
 3. Save the explanations people mark right or wrong, and use them to calibrate confidence and grow the eval.
 4. Run the model through Bedrock. Only `src/narrative/claude.ts` would change.
+
+## AI use
+
+I used Claude Code for the design, the code and the tests.

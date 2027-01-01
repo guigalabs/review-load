@@ -44,7 +44,7 @@ I picked review load because it's a bottleneck teams often miss. One person beco
 - **Reviewed:** pull requests a person reviewed. Five reviews on one pull request count once.
 - **Busiest reviewer's share:** their part of all the reviewing.
 - **Effective reviewers:** how many people it would take if everyone did the same amount. Ten reviewers where one does nearly everything comes out close to 1. It's the inverse Simpson index.
-- **Wait for a first review:** from when the pull request opened, or was last taken out of draft, until another person reviewed it. Nights and weekends count.
+- **Wait for a first review:** from when the pull request opened, or was last taken out of draft, until another person reviewed it. Nights and weekends count. The typical wait is the median.
 - **Merged with no review:** no other person submitted a review before the merge.
 
 Everything is about merged pull requests written by people. Bots are left out as authors and as reviewers.

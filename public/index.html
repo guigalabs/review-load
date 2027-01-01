@@ -4,42 +4,42 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Review load</title>
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/page.js"></script>
   </head>
   <body>
     <header>
-      <h1>Review load</h1>
-      <p>Who reviews the code in a GitHub repo, and how long everyone waits for it.</p>
+      <p class="name"><a href="/">Review load</a></p>
+      <form id="search">
+        <label class="repo">GitHub repo <input name="repo" required placeholder="owner/name" pattern="[^\/\s]+\/[^\/\s]+" title="owner/name" spellcheck="false" autocapitalize="off" /></label>
+        <label>From <input name="from" type="date" required /></label>
+        <label>To <input name="to" type="date" required /></label>
+        <button>Show</button>
+      </form>
     </header>
 
-    <form id="search">
-      <label>Repository <input name="repo" required placeholder="vitejs/vite" pattern="[^\/\s]+\/[^\/\s]+" title="owner/name" spellcheck="false" autocapitalize="off" /></label>
-      <label>From <input name="from" type="date" required /></label>
-      <label>To <input name="to" type="date" required /></label>
-      <button>Show</button>
-    </form>
-
-    <p id="status" role="status"></p>
+    <p id="status" role="status">See who reviews the code in a repo and how long people wait for it. Try <a href="/?repo=vitejs/vite">vitejs/vite</a>.</p>
 
     <main id="results" hidden>
-      <section id="explanation" aria-live="polite"></section>
-      <section id="tiles" aria-label="Key numbers"></section>
+      <h1 id="finding"></h1>
+      <div id="load"></div>
 
-      <section>
-        <h2>Pull requests reviewed by each person</h2>
-        <p class="legend"><span class="key current"></span><span id="current-dates"></span><span class="key previous"></span><span id="previous-dates"></span></p>
-        <div id="chart"></div>
-        <details>
-          <summary>Show everyone as a table</summary>
-          <div class="scroll"><table id="reviewers"></table></div>
-        </details>
-      </section>
+      <div class="columns">
+        <section id="explanation" aria-live="polite"></section>
 
-      <section>
-        <h2>Longest waits for a first review</h2>
-        <div class="scroll"><table id="slowest"></table></div>
-      </section>
+        <div class="numbers">
+          <table id="totals"></table>
+          <section id="people-section">
+            <table id="people"></table>
+            <button id="show-all" type="button" class="text-button"></button>
+          </section>
+          <section id="slowest-section">
+            <h2>Longest waits for a first review</h2>
+            <table id="slowest"></table>
+          </section>
+        </div>
+      </div>
     </main>
 
     <div id="tooltip" role="tooltip" hidden></div>
